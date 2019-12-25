@@ -1,0 +1,3 @@
+Welcome to the sucrase wiki!
+
+This wiki will be a place for things like design docs. For docs on Sucrase usage and how to contribute, see the [README](https://github.com/alangpierce/sucrase/blob/master/README.md), the [Contributing Guide](https://github.com/alangpierce/sucrase/blob/master/CONTRIBUTING.md), the [Project Vision](https://github.com/alangpierce/sucrase/blob/master/docs/PROJECT_VISION.md), and the [Code of Conduct](https://github.com/alangpierce/sucrase/blob/master/CODE_OF_CONDUCT.md).

@@ -95,16 +95,45 @@ It seems like either Idea 1 or Idea 2 will be most straightforward. The main goa
 
 * Is it actually true that the Idea 2 strategy avoids the need to insert multiple start and end fragments in the same position?
 * Is it actually difficult to insert multiple start or multiple end fragments in the same position?
+* Are there other challenges differentiating the two strategies?
+
+From some code investigation, it looks like one one advantage of Idea 1 is that it may be easier for the parser since the parser can make one change for each `??` operator it observes. The structure of `parseExprOp` does have some opportunity to recognize chains of the same operator, but it's not trivial. So the current plan is to try out Idea 1 and switch to Idea 2 if necessary.
 
 ## Optional Chaining ideas
+
+### Example input:
+```js
+a(b)?.c(d).e?.(f)?.[g(h)]
+```
+
+### Idea 1: Nested calls
+
+```js
+optionalChain(optionalChainMethod(optionalChain(a(b), _1 => _1.c(d)), 'e', _2 => _2(f)), _3 => _3[g(h)])
+```
+
+### Idea 2: One call per chain
+
+```js
+optionalChain([a, 'call', _1 => _1(b), 'optionalAccess', _2 => _2.c, 'call', _3 => _3(d), 'access', _4 => _4.e, 'optionalCall', _5 => _5(f), 'access', _6 => _6[g(h)]])
+```
+
+### Idea 3: Babel/TypeScript's approach
+
+```js
+(_a = a()) === null || _a === void 0 ? void 0 : (_a$b$c = (_a$b = _a.b()).c) === null || _a$b$c === void 0 ? void 0 : (_a$b$c$call = _a$b$c.call(_a$b)) === null || _a$b$c$call === void 0 ? void 0 : _a$b$c$call[d()];
+```
+
+For optional chaining, the TS output is very similar to the Babel output, so I'm considering them the same case here.
+
+### Decision
 
 # Proposed transform
 
 ## Nullish Coalescing
 
-Current plan:
 ```js
-a() ?? b()
+E1 ?? E2 ?? E3
 ```
 
 becomes
@@ -117,31 +146,16 @@ function __nullishCoalesce(lhs, rhsFn) {
   }
 }
 
-__nullishCoalesce(a(), () => b())
+__nullishCoalesce(__nullishCoalesce(E1, () => E2), () => E3)
 ```
 
 ## Optional Chaining
-
-Current plan:
 
 ```js
 a()?.b()?.()?.[c()]
 ```
 
-Alternative 1:
-```js
-function __optionalChain(lhs, rhsFn) {
-  if (lhs != null) {
-    return rhsFn(lhs);
-  } else {
-    return undefined;
-  }
-}
-
-__optionalChain(a(), (_r1) => __optionalChain(_r1.b(), (_r2) => __optionalChain(_r2(), (_r3) => _r3[c()])))
-```
-
-Alternative 2:
+becomes
 ```js
 function __optionalChain(ops) {
   let lastAccessLHS = undefined;
@@ -166,21 +180,6 @@ function __optionalChain(ops) {
 }
 
 __optionalChain([a, 'call', _1 => _1(), 'optionalAccess', _2 => _2.b, 'call', _3 => _3(), 'optionalCall', _4 => _4(), 'optionalAccess', _5 => _5[c()]])
-```
-
-Babel output:
-```js
-var _a, _a$b, _a$b2;
-
-(_a = a()) === null || _a === void 0 ? void 0 : (_a$b = _a.b()) === null || _a$b === void 0 ? void 0 : (_a$b2 = _a$b()) === null || _a$b2 === void 0 ? void 0 : _a$b2[c()];
-```
-
-TypeScript output:
-```js
-"use strict";
-var _a, _b, _c;
-(_c = (_b = (_a = a()) === null || _a === void 0 ? void 0 : _a.b()) === null || _b === void 0 ? void 0 : _b()) === null || _c === void 0 ? void 0 : _c[c()];
-
 ```
 
 # Test Plan

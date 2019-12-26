@@ -27,6 +27,7 @@ Sucrase intentionally doesn't have a syntax tree and keeps the transformation re
 * Both of these operators are infix operators that may have an arbitrary number of tokens on their left-hand side. Under normal token processing, by the time we see the operator, it's too late to change earlier code. This means we'll need lookahead of some sort. (Other transpilers do AST-based transforms, so don't run into this problem.)
 * Operator nesting is a bit unintuitive: `a?.b.c` is a single chain that short-circuits on failure rather than `a?.b` being evaluated as its own step, like `(a?.b).c`. In the Babel AST, the entire `a.b?.c.d` node is an `OptionalMemberExpression` to indicate that it's a chain, and some nodes have `optional=false` because they are required components of the chain.
 * The spec also includes optional deletion: `delete a?.b`, so that will need a special implementation. The spec disallows optional new, optional templates, and optional assignment, so `delete` is the only real additional case to think about.
+* As with any feature based around code edits, the implementation will need to be careful to respect operator precedence and not change code in a way that changes the behavior of automatic semicolon insertion.
 
 ## Techniques available
 * The parser at `parseSubscripts` and `parseSubscript` should be able to collect information about access chains, e.g. a token marker for the beginning and end of a chain.

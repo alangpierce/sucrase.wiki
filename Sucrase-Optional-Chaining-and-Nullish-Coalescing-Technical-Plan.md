@@ -30,7 +30,8 @@ Sucrase intentionally doesn't have a syntax tree and keeps the transformation re
 
 ## Techniques available
 * The parser at `parseSubscripts` and `parseSubscript` should be able to collect information about access chains, e.g. a token marker for the beginning and end of a chain.
-* We can find unique names that are not found anywhere else in the file using `NameManager.claimFreeName`. At the moment, there isn't a way to declare that variable in the nearest block or function scope. Mutable global variables *may* work, but there are probably cases of reentrant functions where it would break.
+* We can find unique names that are not found anywhere else in the file using `NameManager.claimFreeName`. At the moment, there isn't a way to declare that variable in the nearest block or function scope. Mutable global variables *may* work, but there are probably cases of reentrant functions where it would break. Free names could also be used for lambda parameters.
+* There's a `HelperManager` system for generating code snippets at the top of the file, so any helper function could be included.
 
 # Proposed transform
 
@@ -76,7 +77,7 @@ Current plan:
 a()?.b()?.()?.[c()]
 ```
 
-becomes
+Alternative 1:
 ```js
 function __optionalChain(lhs, rhsFn) {
   if (lhs != null) {
@@ -87,6 +88,42 @@ function __optionalChain(lhs, rhsFn) {
 }
 
 __optionalChain(a(), (_r1) => __optionalChain(_r1.b(), (_r2) => __optionalChain(_r2(), (_r3) => _r3[c()])))
+```
+
+Alternative 2:
+```js
+function __optionalChain(ops) {
+  let lastAccessLHS = null;
+  let value = ops[0];
+  let i = 1;
+  while (i < ops.length) {
+    const op = ops[i];
+    const fn = ops[i + 1];
+    i += 2;
+    if (op === 'access') {
+      lastAccessLHS = value;
+      value = fn(value);
+    } else if (op === 'optionalAccess') {
+      if (value == null) {
+        return undefined;
+      }
+      lastAccessLHS = value;
+      value = fn(value);
+    } else if (op === 'call') {
+      value = fn((...args) => value.call(lastAccessLHS, ...args));
+      lastAccessLHS = null;
+    } else if (op === 'optionalCall') {
+      if (value == null) {
+        return undefined;
+      }
+      value = fn((...args) => value.call(lastAccessLHS, ...args));
+      lastAccessLHS = null;
+    }
+  }
+  return value;
+}
+
+__optionalChain([a, 'call', _1 => _1(), 'optionalAccess', _2 => _2.b, 'call', _3 => _3(), 'optionalCall', _4 => _4(), 'optionalAccess', _5 => _5[c()]])
 ```
 
 Babel output:

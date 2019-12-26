@@ -112,6 +112,12 @@ a(b)?.c(d).e?.(f)?.[g(h)]
 optionalChain(optionalChainMethod(optionalChain(a(b), _1 => _1.c(d)), 'e', _2 => _2(f)), _3 => _3[g(h)])
 ```
 
+Thoughts:
+* **Pro:** Avoids the need to extract variables, follows the nested structure of evaluation order.
+* **Pro:** This is how the transform works in decaffeinate, so it's at least a little "battle tested".
+* **Con:** The prefix to add to the first token is complex to express in the token system, since it's a sequence of invocation starts of different names.
+* **Con:** The `optionalChainMethod` detail surfaces quite a bit of additional complexity and may not handle all cases correctly (noted in a [decaffeinate comment](https://github.com/decaffeinate/decaffeinate/blob/63232b124cf282777589e82c5bde82d271db5cb5/src/stages/main/patchers/SoakedFunctionApplicationPatcher.ts#L19)). It also means needing to transform the property `.e` to the string `'e'`.
+
 ### Idea 2: One call per chain
 
 ```js

@@ -93,7 +93,7 @@ __optionalChain(a(), (_r1) => __optionalChain(_r1.b(), (_r2) => __optionalChain(
 Alternative 2:
 ```js
 function __optionalChain(ops) {
-  let lastAccessLHS = null;
+  let lastAccessLHS = undefined;
   let value = ops[0];
   let i = 1;
   while (i < ops.length) {
@@ -111,13 +111,13 @@ function __optionalChain(ops) {
       value = fn(value);
     } else if (op === 'call') {
       value = fn((...args) => value.call(lastAccessLHS, ...args));
-      lastAccessLHS = null;
+      lastAccessLHS = undefined;
     } else if (op === 'optionalCall') {
       if (value == null) {
         return undefined;
       }
       value = fn((...args) => value.call(lastAccessLHS, ...args));
-      lastAccessLHS = null;
+      lastAccessLHS = undefined;
     }
   }
   return value;

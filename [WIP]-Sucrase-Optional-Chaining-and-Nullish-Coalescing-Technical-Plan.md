@@ -1,4 +1,4 @@
-## Background
+# Background
 
 Optional Chaining (`?.`) and Nullish Coalescing (`??`) are highly-anticipated JavaScript features that reached [stage 3 in July 2019](https://github.com/tc39/proposals/commit/25f8d6a4db03bcdd2cfd49bf32e312ce80e1c80e) and [stage 4 in December 2019](https://github.com/tc39/proposals/commit/34c4f061bc4d1ca143621aaec78fa7f8585241a7). Since the features reached stage 3, TypeScript and other tools have started officially supporting the syntax. This document outlines a plan for transpiling the syntax within Sucrase.
 
@@ -7,7 +7,27 @@ Currently, Sucrase's behavior is to *pass through* optional chaining syntax, so 
 * **Other browsers:** No support yet except Safari, which doesn't seem to have fully shipped it. Details at the [Chrome status page](https://www.chromestatus.com/feature/5748330720133120).
 * **Node:** Node 13 supports it behind the `--harmony-optional-chaining` and `--harmony-nullish` flags. The upcoming Node 14 (scheduled for release in April 2020) will likely be the first version to support it by default. Node 12 may support it behind a flag if https://github.com/nodejs/node/pull/30109 is merged.
 
-Sucrase's primary use case is to transpile typical modern source code to JavaScript that can be run in a typical professional dev environment. For optional chaining, it looks like the limiting factor is Node: the feature will be officially available in April 2020, then hit LTS in October 2020, and dev environments may often lag behind that. Getting it working in Sucrase now means that we can start using it now without the awkward tradeoff between compile speed and nice syntax, rather than having to wait a year.
+Sucrase's primary use case is to transpile typical modern source code to JavaScript that can be run in a typical professional dev environment (likely leaving other tools for the production build). For optional chaining, it looks like the limiting factor is Node: the feature will be officially available in April 2020, then hit LTS in October 2020, and dev environments may often lag behind that. Getting it working in Sucrase now means that we can start using it now without the awkward tradeoff between compile speed and nice syntax, rather than having to wait a year.
+
+# Implementation ideas
+
+## Existing implementations
+
+* Babel: [code](https://github.com/babel/babel/blob/master/packages/babel-plugin-proposal-optional-chaining/src/index.js) [repl](https://babeljs.io/repl)
+* TypeScript: [code](https://github.com/microsoft/TypeScript/blob/master/src/compiler/transformers/es2020.ts) [repl](https://www.typescriptlang.org/play/index.html)
+* decaffeinate: [code 1](https://github.com/decaffeinate/decaffeinate/blob/master/src/stages/main/patchers/SoakedMemberAccessOpPatcher.ts) [code 2](https://github.com/decaffeinate/decaffeinate/blob/master/src/stages/main/patchers/SoakedDynamicMemberAccessOpPatcher.ts) [code 3](https://github.com/decaffeinate/decaffeinate/blob/master/src/stages/main/patchers/SoakedFunctionApplicationPatcher.ts) [repl](https://decaffeinate-project.org/repl/)
+
+## Overview of constraints
+
+Sucrase intentionally doesn't have a syntax tree and keeps the transformation restricted to a (mostly) left-to-right scan, so it's much more limited than other transpilers. Some amount of lookahead is possible, but it's challenging to safely combine that with other transforms. The token format is flexible and it may be useful to add additional custom information to tokens (like "start of optional chain"), but ideally this would be kept to a minimum.
+
+## Challenges
+* In an expression like `a()?.b`, the `a` function must be called exactly once, so repeating the left-hand side won't be allowed. Babel and TS solve this by extracting computed expressions into variables (block-scoped for Babel and function-scoped for TS). decaffeinate solves this by using a helper function that reuses its parameters.
+* In an expression like `a.b?.()`, we need to make sure that `a` is used as the proper `this`. Babel and TS solve this by sometimes injecting a `.call`. decaffeinate solves this by making a separate `__guardMethod__` helper.
+* Both of these operators are infix operators that may have an arbitrary number of tokens on their left-hand side. Under normal token processing, by the time we see the operator, it's too late to change earlier code. This means we'll need lookahead of some sort. (Other transpilers do AST-based transforms, so don't run into this problem.)
+* Operator nesting is a bit unintuitive: `a?.b.c` is a single chain that short-circuits on failure rather than `a?.b` being evaluated first. In the Babel AST, the entire `a.b?.c.d` node is an `OptionalMemberExpression` to indicate that it's a chain, and some nodes have `optional=false` because they are required components of the chain.
+
+# Proposed transform
 
 ## Nullish Coalescing
 

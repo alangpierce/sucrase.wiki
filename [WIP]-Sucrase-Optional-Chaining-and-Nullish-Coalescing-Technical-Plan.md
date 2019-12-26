@@ -25,7 +25,12 @@ Sucrase intentionally doesn't have a syntax tree and keeps the transformation re
 * In an expression like `a()?.b`, the `a` function must be called exactly once, so repeating the left-hand side won't be allowed. Babel and TS solve this by extracting computed expressions into variables (block-scoped for Babel and function-scoped for TS). decaffeinate solves this by using a helper function that reuses its parameters.
 * In an expression like `a.b?.()`, we need to make sure that `a` is used as the proper `this`. Babel and TS solve this by sometimes injecting a `.call`. decaffeinate solves this by making a separate `__guardMethod__` helper.
 * Both of these operators are infix operators that may have an arbitrary number of tokens on their left-hand side. Under normal token processing, by the time we see the operator, it's too late to change earlier code. This means we'll need lookahead of some sort. (Other transpilers do AST-based transforms, so don't run into this problem.)
-* Operator nesting is a bit unintuitive: `a?.b.c` is a single chain that short-circuits on failure rather than `a?.b` being evaluated first. In the Babel AST, the entire `a.b?.c.d` node is an `OptionalMemberExpression` to indicate that it's a chain, and some nodes have `optional=false` because they are required components of the chain.
+* Operator nesting is a bit unintuitive: `a?.b.c` is a single chain that short-circuits on failure rather than `a?.b` being evaluated as its own step, like `(a?.b).c`. In the Babel AST, the entire `a.b?.c.d` node is an `OptionalMemberExpression` to indicate that it's a chain, and some nodes have `optional=false` because they are required components of the chain.
+* The spec also includes optional deletion: `delete a?.b`, so that will need a special implementation. The spec disallows optional new, optional templates, and optional assignment, so `delete` is the only real additional case to think about.
+
+## Techniques available
+* The parser at `parseSubscripts` and `parseSubscript` should be able to collect information about access chains, e.g. a token marker for the beginning and end of a chain.
+* We can find unique names that are not found anywhere else in the file using `NameManager.claimFreeName`. At the moment, there isn't a way to declare that variable in the nearest block or function scope. Mutable global variables *may* work, but there are probably cases of reentrant functions where it would break.
 
 # Proposed transform
 

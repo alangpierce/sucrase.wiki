@@ -8,7 +8,7 @@ Currently, Sucrase's behavior is to *pass through* optional chaining syntax, so 
 * **Webpack:** No support yet, so projects using Webpack and Sucrase will crash in the build step even if the browser supports the syntax. Wepack uses [Acorn](https://github.com/acornjs/acorn) to parse the loader output, and Acorn doesn't support the syntax yet, though there is [an open PR to add it](https://github.com/acornjs/acorn/pull/891).
 * **Node:** Node 13 supports it behind the `--harmony-optional-chaining` and `--harmony-nullish` flags. The upcoming Node 14 (scheduled for release in April 2020) will likely be the first version to support it by default. Node 12 may support it behind a flag if https://github.com/nodejs/node/pull/30109 is merged.
 
-Sucrase's primary use case is to transpile typical modern source code to JavaScript that can be run in a typical professional dev environment (likely leaving other tools for the production build). For optional chaining, it looks like the limiting factor is Node: the feature will be officially available in April 2020, then hit LTS in October 2020, and dev environments may often lag behind that. Getting it working in Sucrase now means that we can start using it now without the awkward tradeoff between compile speed and nice syntax, rather than having to wait a year.
+Sucrase's primary use case is to transpile typical modern source code to JavaScript that can be run in a typical professional dev environment. (Support for older browsers is out of scope and better handled by other tools.) For optional chaining, it looks like the limiting factor is Node: the feature will be officially available in April 2020, then hit LTS in October 2020, and dev environments may often lag behind that. Getting it working in Sucrase now means that we can start using it now without the awkward tradeoff between compile speed and nice syntax, rather than having to wait a year.
 
 # Implementation ideas
 
@@ -27,13 +27,76 @@ Sucrase intentionally doesn't have a syntax tree and keeps the transformation re
 * In an expression like `a.b?.()`, we need to make sure that `a` is used as the proper `this`. Babel and TS solve this by sometimes injecting a `.call`. decaffeinate solves this by making a separate `__guardMethod__` helper.
 * Both of these operators are infix operators that may have an arbitrary number of tokens on their left-hand side. Under normal token processing, by the time we see the operator, it's too late to change earlier code. This means we'll need lookahead of some sort. (Other transpilers do AST-based transforms, so don't run into this problem.)
 * Operator nesting is a bit unintuitive: `a?.b.c` is a single chain that short-circuits on failure rather than `a?.b` being evaluated as its own step, like `(a?.b).c`. In the Babel AST, the entire `a.b?.c.d` node is an `OptionalMemberExpression` to indicate that it's a chain, and some nodes have `optional=false` because they are required components of the chain.
-* The spec also includes optional deletion: `delete a?.b`, so that will need a special implementation. The spec disallows optional new, optional templates, and optional assignment, so `delete` is the only real additional case to think about.
+* The spec also includes optional deletion: `delete a?.b`, so that will need a special implementation. The spec disallows optional new, optional templates, and optional assignment, so `delete` is the only real additional case to think about. `delete` may have an arbitrary chain as its operand, with any failure in the chain causing the delete to not happen and the expression to evaluate to `true`. Given that optional deletion is relatively obscure, it may be fine to ignore in Sucrase.
 * As with any feature based around code edits, the implementation will need to be careful to respect operator precedence and not change code in a way that changes the behavior of automatic semicolon insertion.
 
 ## Techniques available
 * The parser at `parseSubscripts` and `parseSubscript` should be able to collect information about access chains, e.g. a token marker for the beginning and end of a chain.
 * We can find unique names that are not found anywhere else in the file using `NameManager.claimFreeName`. At the moment, there isn't a way to declare that variable in the nearest block or function scope. Mutable global variables *may* work, but there are probably cases of reentrant functions where it would break. Free names could also be used for lambda parameters.
-* There's a `HelperManager` system for generating code snippets at the top of the file, so any helper function could be included.
+* There's a `HelperManager` system for generating code snippets at the top of the file, so any helper function could be included. Generally it may be preferable to pull logic into a helper function if it simplifies the syntax transform.
+* It may be possible to insert a fake token like `nullishCoalescingStart`, though tokens today generally represent non-empty ranges of code. It's also fairly difficult for the parser to insert tokens earlier because things like token indices may have already been established, like in scopes that have been pushed within the LHS.
+
+## Nullish Coalescing ideas
+
+### Example input:
+```js
+E1 ?? E2 ?? E3
+```
+
+### Idea 1: Nested calls to a helper
+```js
+nullishCoalesce(nullishCoalesce(E1, () => E2), () => E3)
+```
+
+The operator is implemented as a function and we rewrite the code to call that function.
+
+Thoughts:
+* **Pro:** Matches the AST structure.
+* **Pro:** Operator transform is just `??` to `, () => `.
+* **Con:** If we use token tagging rather than lookahead, the token needs a way of recording how many `nullishCoalesce(` snippets to insert, since there may be multiple on the same token.
+
+### Idea 2: Send call chain to a helper
+```js
+nullishCoalesce([E1, () => E2, () => E3])
+```
+
+Nullish coalescing is associative, so either evaluation order should be able to transform to this.
+
+Thoughts:
+* **Pro:** Operator transform is just `??` to `, () => `.
+* **Pro:** The code transformation is hopefully more straightforward than option 1. `??` becomes `, () => ` and we tag the start and end tokens to have `nullishCoalesce([` inserted before the first and `])` inserted after the last.
+
+### Idea 3: Babel's approach
+```js
+(_ref = (_E = E1) !== null && _E !== void 0 ? _E : E2) !== null && _ref !== void 0 ? _ref : E3;
+```
+
+Uses an assignment expression
+
+Thoughts:
+* **Con:** This requires implementing a way of extracting variables.
+* **Con:** Code snippet inserted requires knowing the name of the extracted variable.
+
+### Idea 4: TypeScript's approach
+```js
+(_b = (_a = E1, (_a !== null && _a !== void 0 ? _a : E2)), (_b !== null && _b !== void 0 ? _b : E3))
+```
+
+Uses comma operator to evaluate each expression before using it in comparison and the ternary consequent.
+
+Thoughts:
+* **Con:** This requires implementing a way of extracting variables.
+* **Con:** Code snippet inserted requires knowing the name of the extracted variable.
+* **Con:** Comma operators are tricky when used inside function calls, since we don't want it to expand to two arguments. This may be solvable by just wrapping the expression in parens.
+
+### Decision
+
+It seems like either Idea 1 or Idea 2 will be most straightforward. The main goal with Idea 2 is to avoid the need to think about nesting and to reduce the number of paren inserts, since each one has a chance of being misplaced in subtle edge cases.
+
+* Is it actually true that the Idea 2 strategy avoids the need to insert multiple start and end fragments in the same position?
+* Is it actually difficult to insert multiple start or multiple end fragments in the same position?
+
+## Optional Chaining ideas
 
 # Proposed transform
 
@@ -55,20 +118,6 @@ function __nullishCoalesce(lhs, rhsFn) {
 }
 
 __nullishCoalesce(a(), () => b())
-```
-
-Babel output:
-```js
-var _a;
-
-(_a = a()) !== null && _a !== void 0 ? _a : b();
-```
-
-TypeScript output:
-```js
-"use strict";
-var _a;
-_a = a(), (_a !== null && _a !== void 0 ? _a : b());
 ```
 
 ## Optional Chaining
@@ -134,7 +183,7 @@ var _a, _b, _c;
 
 ```
 
-## Test Plan
+# Test Plan
 
 A worry is that there isn't much code in the wild using these new syntax features, so it's hard to get confidence that it's working correctly. Before releasing, the plan is to get tests working in a number of scenarios:
 

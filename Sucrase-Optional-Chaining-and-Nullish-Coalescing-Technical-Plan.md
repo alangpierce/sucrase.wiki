@@ -101,22 +101,13 @@ function __optionalChain(ops) {
     const op = ops[i];
     const fn = ops[i + 1];
     i += 2;
-    if (op === 'access') {
+    if ((op === 'optionalAccess' || op === 'optionalCall') && value == null) {
+      return undefined;
+    }
+    if (op === 'access' || op === 'optionalAccess') {
       lastAccessLHS = value;
       value = fn(value);
-    } else if (op === 'optionalAccess') {
-      if (value == null) {
-        return undefined;
-      }
-      lastAccessLHS = value;
-      value = fn(value);
-    } else if (op === 'call') {
-      value = fn((...args) => value.call(lastAccessLHS, ...args));
-      lastAccessLHS = undefined;
-    } else if (op === 'optionalCall') {
-      if (value == null) {
-        return undefined;
-      }
+    } else if (op === 'call' || op === 'optionalCall') {
       value = fn((...args) => value.call(lastAccessLHS, ...args));
       lastAccessLHS = undefined;
     }

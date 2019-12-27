@@ -91,8 +91,7 @@ Thoughts:
 
 ### Decision
 
-It seems like either Idea 1 or Idea 2 will be most straightforward. The main goal with Idea 2 is to avoid the need to think about nesting and to reduce the number of paren inserts, since each one has a chance of being misplaced in subtle edge cases.
-
+It seems like either Idea 1 or Idea 2 will be most straightforward. The main goal with Idea 2 is to avoid the need to think about nesting and to reduce the number of paren inserts, since each one has a chance of being misplaced in subtle edge cases. This leads to some follow-up questions:
 * Is it actually true that the Idea 2 strategy avoids the need to insert multiple start and end fragments in the same position?
 * Is it actually difficult to insert multiple start or multiple end fragments in the same position?
 * Are there other challenges differentiating the two strategies?

@@ -209,4 +209,4 @@ A worry is that there isn't much code in the wild using these new syntax feature
 * As always, there will be regular tests with the input and output code.
 * There will also be some behavioral tests (`assertResult` and related functions in the test helpers).
   * Since the syntax is available behind a flag in Node 13, I'm hoping that all behavioral tests can be validated with the V8 behavior as well.
-* The [test262](https://github.com/tc39/test262) suite has a number of tests that I could make use of.
+* The [test262](https://github.com/tc39/test262) suite has a number of tests that I could make use of. Integrating them may have some technical challenges, but I'll try to integrate them (or at least run them) as part of this project.

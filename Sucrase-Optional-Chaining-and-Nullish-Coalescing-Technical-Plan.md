@@ -124,15 +124,28 @@ Thoughts:
 optionalChain([a, 'call', _1 => _1(b), 'optionalAccess', _2 => _2.c, 'call', _3 => _3(d), 'access', _4 => _4.e, 'optionalCall', _5 => _5(f), 'access', _6 => _6[g(h)]])
 ```
 
+Thoughts:
+* **Pro:** Avoids the need to extract variables.
+* **Pro:** Logic around specifying the proper `this` can happen in the helper function rather than being a concern of the transpiler.
+* **Pro:** The code transformation is hopefully relatively straightforward. For example, `?.` becomes `, 'optionalAccess', _1 => _1.`, with `_1` as a name that's globally unique in the file.
+* **Con:** There's a certain ugliness to the string literals and using the generic function even for simple cases.
+
 ### Idea 3: Babel/TypeScript's approach
 
 ```js
-(_a = a()) === null || _a === void 0 ? void 0 : (_a$b$c = (_a$b = _a.b()).c) === null || _a$b$c === void 0 ? void 0 : (_a$b$c$call = _a$b$c.call(_a$b)) === null || _a$b$c$call === void 0 ? void 0 : _a$b$c$call[d()];
+(_a = a(b)) === null || _a === void 0 ? void 0 : (_a$c$e = (_a$c = _a.c(d)).e) === null || _a$c$e === void 0 ? void 0 : (_a$c$e$call = _a$c$e.call(_a$c, f)) === null || _a$c$e$call === void 0 ? void 0 : _a$c$e$call[g(h)];
 ```
 
 For optional chaining, the TS output is very similar to the Babel output, so I'm considering them the same case here.
 
+Thoughts:
+* **Pro:** Widely tested, so the transform would be safe if I can implement it.
+* **Con:** Sucrase doesn't currently have a way to extract variables into a function/block scope.
+* **Con:** The necessary code edits (e.g. the code between `c(d)` and `f`) are likely very complex to generate. Rather than the typical strategy of inserting code snippets, it may be possible to replace the code block with newly-generated code, but this is complex because sub-expressions need to go through the general Sucrase transform.
+
 ### Decision
+
+Idea 2 seems the most promising. It will require tagging which operators (`.`, `?.`, `(`, etc) are part of a chain, and tagging the start and end positions of each chain, but those should all hopefully be doable. It also gives the helper method the flexibility to implement proper `this` semantics.
 
 # Proposed transform
 
@@ -144,7 +157,7 @@ E1 ?? E2 ?? E3
 
 becomes
 ```js
-function __nullishCoalesce(lhs, rhsFn) {
+function nullishCoalesce(lhs, rhsFn) {
   if (lhs != null) {
     return lhs;
   } else {
@@ -152,18 +165,18 @@ function __nullishCoalesce(lhs, rhsFn) {
   }
 }
 
-__nullishCoalesce(__nullishCoalesce(E1, () => E2), () => E3)
+nullishCoalesce(nullishCoalesce(E1, () => E2), () => E3)
 ```
 
 ## Optional Chaining
 
 ```js
-a()?.b()?.()?.[c()]
+a(b)?.c(d).e?.(f)?.[g(h)]
 ```
 
 becomes
 ```js
-function __optionalChain(ops) {
+function optionalChain(ops) {
   let lastAccessLHS = undefined;
   let value = ops[0];
   let i = 1;
@@ -185,7 +198,7 @@ function __optionalChain(ops) {
   return value;
 }
 
-__optionalChain([a, 'call', _1 => _1(), 'optionalAccess', _2 => _2.b, 'call', _3 => _3(), 'optionalCall', _4 => _4(), 'optionalAccess', _5 => _5[c()]])
+optionalChain([a, 'call', _1 => _1(b), 'optionalAccess', _2 => _2.c, 'call', _3 => _3(d), 'access', _4 => _4.e, 'optionalCall', _5 => _5(f), 'access', _6 => _6[g(h)]])
 ```
 
 # Test Plan

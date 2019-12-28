@@ -148,6 +148,8 @@ Idea 2 seems the most promising. It will require tagging which operators (`.`, `
 
 ## Optional Chaining deletion ideas
 
+Ideally, any implementation of `delete a?.b` will use the same strategy as the other optional chaining implementation, i.e. idea 2: one call per chain.
+
 ### Example input:
 ```js
 delete a?.b.c
@@ -174,11 +176,13 @@ Thoughts:
 optionalChainDelete([a, 'optionalAccess', _1 => _1.b, 'delete', 'c'])
 ```
 
-### Idea 3
+### Idea 4
 
 ```js
 nullishCoalesce(optionalChain([a, 'optionalAccess', _1 => _1.b, 'access', _2 => delete _2.c]), true)
 ```
+
+### Decision
 
 # Proposed transform
 

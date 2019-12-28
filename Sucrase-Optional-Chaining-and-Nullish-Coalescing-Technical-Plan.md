@@ -146,6 +146,40 @@ Thoughts:
 
 Idea 2 seems the most promising. It will require tagging which operators (`.`, `?.`, `(`, etc) are part of a chain, and tagging the start and end positions of each chain, but those should all hopefully be doable. It also gives the helper method the flexibility to implement proper `this` semantics.
 
+## Optional Chaining deletion ideas
+
+### Example input:
+```js
+delete a?.b.c
+```
+
+### Idea 1
+
+```js
+optionalChainDelete([a, 'optionalAccess', _1 => _1.b, 'access', _2 => delete _2.c])
+```
+
+### Idea 2
+
+```js
+optionalChainDelete([a, 'optionalAccess', _1 => _1.b], 'c')
+```
+
+Thoughts:
+* **Con:** When `a` is `{b: null}`, we need a way to crash on `delete a?.b.c` but not on `a?.b?.c`.
+
+### Idea 3
+
+```js
+optionalChainDelete([a, 'optionalAccess', _1 => _1.b, 'delete', 'c'])
+```
+
+### Idea 3
+
+```js
+nullishCoalesce(optionalChain([a, 'optionalAccess', _1 => _1.b, 'access', _2 => delete _2.c]), true)
+```
+
 # Proposed transform
 
 ## Nullish Coalescing

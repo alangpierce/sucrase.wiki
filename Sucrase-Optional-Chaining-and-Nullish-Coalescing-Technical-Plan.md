@@ -182,7 +182,25 @@ optionalChainDelete([a, 'optionalAccess', _1 => _1.b, 'delete', 'c'])
 nullishCoalesce(optionalChain([a, 'optionalAccess', _1 => _1.b, 'access', _2 => delete _2.c]), true)
 ```
 
+### Idea 5
+
+```js
+delete optionalChainDelete([a, 'optionalAccess', _1 => _1.b]).c
+```
+
+Here, `optionalChainDelete` would default to `{}` rather than `undefined` so that the `delete` always works.
+
 ### Decision
+
+A common theme with all of these is that we need a way to identify the very last access in the chain, so that seems unavoidable. Beyond that, there are a few tradeoffs and considerations:
+* Should "identify the last access in the chain" happen in the parser or the transformer?
+  * The transformer could walk the tokens, bookkeeping optional chain starts and ends and finding the last operator at depth 1. This feels a bit inefficient, but would be for an obscure case, and it may be nice to avoid adding more complexity to the parser.
+* Do we want to use the same `optionalChain` function or a new one, and if a new one, what should it be?
+  * We need some way of defaulting to `true` as the return value. This could be done like in idea 4 by wrapping it in `nullishCoalesce` as well, but it seems probably easiest from a transpile standpoint to just make a new function. We can conditionally emit `optionalChain` or `optionalChainDelete` based on whether there's an immediately-preceding `delete` token, and then the closing code snippet doesn't need to distinguish them.
+* Do we add deletion support to the `optionalChain` function or transpile the `delete` operator in the right place?
+  * Emitting a `'delete'` string is about the same difficult as emitting `, 'access', _ => delete _.`, and the custom operator has its own complexity because we need to pass the property as a string, so  keeping `optionalChain` as-is and emitting `delete` at transpile time seems best.
+
+All of these point to idea 1 as the most promising.
 
 # Proposed transform
 

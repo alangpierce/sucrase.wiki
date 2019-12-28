@@ -256,6 +256,24 @@ function optionalChain(ops) {
 optionalChain([a, 'call', _1 => _1(b), 'optionalAccess', _2 => _2.c, 'call', _3 => _3(d), 'access', _4 => _4.e, 'optionalCall', _5 => _5(f), 'access', _6 => _6[g(h)]])
 ```
 
+## Optional Chain `delete`
+
+```js
+delete a?.b.c
+```
+
+becomes:
+```js
+// Same optionalChain as above.
+
+function optionalChainDelete(ops) {
+  const result = optionalChain(ops);
+  return result == null ? true : result;
+}
+
+optionalChainDelete([a, 'optionalAccess', _1 => _1.b, 'access', _2 => delete _2.c])
+```
+
 # Test Plan
 
 A worry is that there isn't much code in the wild using these new syntax features, so it's hard to get confidence that it's working correctly. Before releasing, the plan is to get tests working in a number of scenarios:

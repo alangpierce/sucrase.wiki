@@ -283,3 +283,11 @@ A worry is that there isn't much code in the wild using these new syntax feature
 * There will also be some behavioral tests (`assertResult` and related functions in the test helpers).
   * Since the syntax is available behind a flag in Node 13, I'm hoping that all behavioral tests can be validated with the V8 behavior as well.
 * The [test262](https://github.com/tc39/test262) suite has a number of tests that I could make use of. Integrating them may have some technical challenges, but I'll try to integrate them (or at least run them) as part of this project.
+
+# [WIP] Bugs from test262 suite
+
+### Can't use `await` syntax within an optional chain expression or nullish coalescing RHS
+
+### Optional chaining and `super` cause problems
+
+### Optional chaining can result in `this` not being passed with particular placement of parens

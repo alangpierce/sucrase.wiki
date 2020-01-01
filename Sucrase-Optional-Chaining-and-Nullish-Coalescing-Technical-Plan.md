@@ -286,7 +286,7 @@ A worry is that there isn't much code in the wild using these new syntax feature
 
 # Bugs from test262 suite
 
-### Can't use `await` syntax within an optional chain expression or nullish coalescing RHS
+### [Fixed] Can't use `await` syntax within an optional chain expression or nullish coalescing RHS
 
 Example:
 ```js
@@ -307,7 +307,7 @@ await _asyncOptionalChain([a, 'optionalAccess', async _ => _.b, 'call', async _2
 
 This gets nearly the correct behavior, though it's a little different; because the function has a few more async exit points, there may be some race conditions possible in the transpiled code that wouldn't be possible in the ideal code (different code sections of the optional chain expecting no interruptions between them). Microtasks complicate the reasoning here and probably make the issue less likely to cause problems. Overall, the race condition concern seems minor/obscure enough that the `_asyncOptionalChain` transform seems fine.
 
-To make this transform work, we need a way of detecting whether the optional chain uses the `await` keyword (except within a nested async function).
+To make this transform work, we need a way of detecting whether the optional chain uses the `await` keyword (except within a nested async function). This can be done by scanning the tokens between the optional chain/nullish coalesce start/end and finding await keywords with the same scope depth.
 
 ### Optional chains starting with `super` cause problems
 

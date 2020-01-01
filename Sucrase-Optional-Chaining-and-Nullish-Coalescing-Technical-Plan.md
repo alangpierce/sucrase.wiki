@@ -324,3 +324,7 @@ Example:
 (a?.b)();
 ```
 The parens around `a?.b` correctly stop the short circuiting behavior, but in the case where `a` is non-null, it should still be passed as the `this` in the function call, but isn't.
+
+#### Approach
+
+Getting this right seems very difficult, and would need a smarter form of parsing than Sucrase has right now. As noted in the [proposal README](https://github.com/tc39/proposal-optional-chaining#edge-case-grouping), there's no practical reason to put parens around an optional chain expression, so the current plan is to call this detail out of scope for Sucrase.

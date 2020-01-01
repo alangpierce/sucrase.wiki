@@ -315,7 +315,27 @@ Example:
 ```js
 super.a()?.b;
 ```
-This breaks because the transformed code treats `super` as a standalone expression, even though it needs to e used as part of `.` syntax.
+This breaks because the transformed code treats `super` as a standalone expression, even though it needs to be used as part of `.` syntax.
+
+#### Approach
+
+In most cases, this can be fixed by leaving off the transform if the left-hand side is a `super` token. For example:
+```js
+super()?.a;
+```
+becomes:
+```js
+_optionalChain([super(), 'optionalAccess', _ => _.a]);
+```
+
+However, this won't quite work for this example:
+```js
+super.a()?.b;
+```
+since we need the function to be called with the proper `this`. One approach that we can take here is to bind `this` after the function:
+```js
+_optionalChain([super.a.bind(this), 'call', _ => _(), 'optionalAccess', _2 => _2.b]);
+```
 
 ### Optional chaining can result in `this` not being passed with particular placement of parens
 

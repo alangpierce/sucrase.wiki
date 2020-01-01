@@ -284,10 +284,32 @@ A worry is that there isn't much code in the wild using these new syntax feature
   * Since the syntax is available behind a flag in Node 13, I'm hoping that all behavioral tests can be validated with the V8 behavior as well.
 * The [test262](https://github.com/tc39/test262) suite has a number of tests that I could make use of. Integrating them may have some technical challenges, but I'll try to integrate them (or at least run them) as part of this project.
 
-# [WIP] Bugs from test262 suite
+# Bugs from test262 suite
 
 ### Can't use `await` syntax within an optional chain expression or nullish coalescing RHS
 
-### Optional chaining and `super` cause problems
+Example:
+```js
+a?.b(await f())
+```
+becomes
+```js
+_optionalChain([a, 'optionalAccess', _ => _.b, 'call', _2 => _2(await f())])
+```
+which fails because `await` can't be used inside a regular arrow function.
+
+### Optional chains starting with `super` cause problems
+
+Example:
+```js
+super.a()?.b;
+```
+This breaks because the transformed code treats `super` as a standalone expression, even though it needs to e used as part of `.` syntax.
 
 ### Optional chaining can result in `this` not being passed with particular placement of parens
+
+Example:
+```js
+(a?.b)();
+```
+The parens around `a?.b` correctly stop the short circuiting behavior, but in the case where `a` is non-null, it should still be passed as the `this` in the function call, but isn't.

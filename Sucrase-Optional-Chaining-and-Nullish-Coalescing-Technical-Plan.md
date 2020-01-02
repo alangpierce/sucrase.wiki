@@ -309,7 +309,7 @@ This gets nearly the correct behavior, though it's a little different; because t
 
 To make this transform work, we need a way of detecting whether the optional chain uses the `await` keyword (except within a nested async function). This can be done by scanning the tokens between the optional chain/nullish coalesce start/end and finding await keywords with the same scope depth.
 
-### Optional chains starting with `super` cause problems
+### [Fixed] Optional chains starting with `super` cause problems
 
 Example:
 ```js

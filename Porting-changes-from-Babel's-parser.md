@@ -25,6 +25,7 @@ The Sucrase parser at `src/parser` started off as a simple fork of the Babel par
 * Almost all configuration options were removed. Sucrase biases toward accepting upcoming syntax rather than gating it behind a flag.
 * The "token context" system was completely removed, since it was redundant with the information provided by the parser.
 * The estree parser was removed, since it is not needed for Sucrase.
+* Support for sloppy mode (non-strict mode) was removed.
 
 When porting a `babel-parser` commit, many types of work can be immediately skipped:
 * Any releases, changes to tooling, documentation or other chore-like tasks.

@@ -21,7 +21,7 @@ The Sucrase parser at `src/parser` started off as a simple fork of the Babel par
 * The `parser` folder was renamed to `traverser` to better reflect Sucrase's approach.
 * The class hierarchy was changed to instead use top-level functions, with explicit `if` statements when behavior needs to vary due e.g. with TypeScript enabled or disabled.
 * The traverser steps were simplified to never produce a syntax tree, only tokens (with some additional useful information attached to tokens) and a flat list of scopes.
-* Almost all validation was removed. Sucrase is designed to operate on valid code, and most error checking (like having two exports with the same name) should be left to other tools.
+* Almost all validation was removed. Sucrase is designed to operate on valid code, and most error checking (like disallowing two exports with the same name) should be left to other tools.
 * Almost all configuration options were removed. Sucrase biases toward accepting upcoming syntax rather than gating it behind a flag.
 * The "token context" system was completely removed, since it was redundant with the information provided by the parser.
 * The estree parser was removed, since it is not needed for Sucrase.

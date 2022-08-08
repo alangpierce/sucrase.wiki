@@ -83,8 +83,8 @@ return (
         console.log("Clicked!");
       }}
     />
-  </div>;
-)
+  </div>
+);
 ```
 There are many potential ways to address this problem. A few main options stand out:
 * Ignore the issue and simply move the code, including newlines. This means that all line numbers between the two code positions will be shifted, but hopefully this would be a relatively minor impact on the dev experience because multiline keys are rare in practice.

@@ -113,6 +113,7 @@ https://github.com/alangpierce/sucrase/pull/313/files#diff-0701663bd49142a7472d3
 The parser has some added responsibilities here:
 * Detect if this is a "static" usage, i.e. one with at least two children.
   * This can be done by changing `jsxParseElementAt` to count how many elements are encountered, then going back and modifying the `jsxTagStart` token to include the fact that it was static.
+  * Another subtle case here is that spread children (e.g. `<div>{...children}</div>`) are used in cases where the children are passed as an array but are intentionally declared static (e.g. a literal array with a fixed number of elements). This case should also be considered static, which matches the TypeScript behavior.
 * Detect elements that look like `<div {...props} key="hi" />` where an explicit `key` appears after a spread operator. This case needs to fall back to regular `createElement` for compatibility reasons.
   * This can be done by refactoring `jsxParseOpeningElement` to be able to track whether it has already seen a prop spread.
 * Potentially mark `key` props in a special way so the transformer doesn't need to do a string comparison on each prop to detect if it has the name `key`.

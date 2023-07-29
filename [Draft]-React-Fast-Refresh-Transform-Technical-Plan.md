@@ -163,7 +163,7 @@ The signature function `_s` has four parameters:
 
 #### Wrapping HOC discovery algorithm (`findHOCCallPathsAbove` in the Babel plugin)
 
-Given an function expression or arrow expression with a signature, we also want to apply that signature to all enclosing HOCs. This is done by traversing up the AST in the following way:
+Given an function expression or arrow expression with a signature, we also want to apply that signature to all enclosing HOCs. Normally this wouldn't be necessary, but it fixes some HOC-like functions in the wild that *call* their component rather than rendering it; see https://github.com/facebook/react/pull/21104 for more details. This is done by traversing up the AST in the following way:
 * If the expression is an argument in a function call, traverse to that function call and denote this node as needing a signature wrapper.
 * If the expression is the right-hand side of an assignment, traverse to that assignment without adding a signature wrapper. (This is done in the Babel plugin because the code may run after component registration has happened.)
 * Otherwise, stop.
